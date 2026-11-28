@@ -92,7 +92,7 @@ jobs:
           node --experimental-strip-types --experimental-test-coverage \
             --test-reporter=spec --test-reporter=lcov \
             --test-reporter-destination=stdout --test-reporter-destination=web-lcov.info \
-            --test web/src/domain/*.test.js web/src/domain/*.test.ts obsidian-arrow/src/lib/*.test.js
+            --test web/src/domain/*.test.js web/src/domain/*.test.ts web/src/validation/*.test.js obsidian-arrow/src/lib/*.test.js
 
       - name: Run browser smoke tests
         env:

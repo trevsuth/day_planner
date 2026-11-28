@@ -62,6 +62,6 @@ export function searchNodes(
       const filterBoost = hasFilters ? 1 : 0;
       return { node, score: matchedFields.length + titleBoost + filterBoost, matchedFields };
     })
-    .filter((result) => result.score > 0)
+    .filter((result) => result.matchedFields.length > 0)
     .sort((a, b) => b.score - a.score || a.node.title.localeCompare(b.node.title));
 }

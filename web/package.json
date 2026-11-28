@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --experimental-strip-types --test src/domain/*.test.js src/domain/*.test.ts",
+    "test:unit": "node --experimental-strip-types --test src/domain/*.test.js src/domain/*.test.ts src/validation/*.test.js",
     "test:e2e": "playwright test e2e/smoke.spec.js",
     "screenshots": "playwright test e2e/screenshots.spec.js"
   },
