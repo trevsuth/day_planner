@@ -8,6 +8,7 @@ on:
 
 jobs:
   test:
+    name: Application tests and coverage
     # The locked Playwright browser supports Ubuntu 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -32,8 +33,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
@@ -73,9 +72,11 @@ jobs:
         run: uv sync --locked
 
       - name: Lint Python
+        id: python_lint
         run: uv run --locked ruff check app_planner app_projmgmt app_graph app_viewer app_validation deploy/k3s tests
 
       - name: Run Python tests
+        id: python_tests
         run: |
           uv run --locked --no-build coverage run -m pytest
           uv run --locked --no-build coverage combine
@@ -85,9 +86,11 @@ jobs:
         run: npm --prefix web run build
 
       - name: Typecheck frontend
+        id: frontend_types
         run: npm --prefix web run typecheck
 
       - name: Run frontend and Graph unit tests
+        id: frontend_tests
         run: |
           node --experimental-strip-types --experimental-test-coverage \
             --test-reporter=spec --test-reporter=lcov \
@@ -95,18 +98,83 @@ jobs:
             --test web/src/domain/*.test.js web/src/domain/*.test.ts web/src/validation/*.test.js obsidian-arrow/src/lib/*.test.js
 
       - name: Run browser smoke tests
+        id: browser_tests
         env:
           PLAYWRIGHT_COVERAGE: "1"
         run: npm --prefix web run test:e2e
 
+      - name: Upload coverage reports
+        id: coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: application-coverage
+          path: |
+            coverage.xml
+            web-lcov.info
+            web/browser-coverage/lcov.info
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+      - name: Summarize application checks
+        if: always()
+        env:
+          PYTHON_LINT: ${{ steps.python_lint.outcome }}
+          PYTHON_TESTS: ${{ steps.python_tests.outcome }}
+          FRONTEND_TYPES: ${{ steps.frontend_types.outcome }}
+          FRONTEND_TESTS: ${{ steps.frontend_tests.outcome }}
+          BROWSER_TESTS: ${{ steps.browser_tests.outcome }}
+          COVERAGE_UPLOAD: ${{ steps.coverage.outcome }}
+          COVERAGE_URL: ${{ steps.coverage.outputs.artifact-url }}
+        run: |
+          {
+            printf '### Application checks\n\n'
+            printf '| Check | Result |\n| --- | --- |\n'
+            printf '| %s | %s |\n' \
+              'Python lint' "${PYTHON_LINT:-skipped}" \
+              'PostgreSQL-backed Python tests' "${PYTHON_TESTS:-skipped}" \
+              'Frontend type check' "${FRONTEND_TYPES:-skipped}" \
+              'Frontend and Graph unit tests' "${FRONTEND_TESTS:-skipped}" \
+              'Chromium smoke tests' "${BROWSER_TESTS:-skipped}" \
+              'Coverage reports uploaded' "${COVERAGE_UPLOAD:-skipped}"
+            if [[ -n "$COVERAGE_URL" ]]; then
+              printf '\n[Download the Python, frontend, and Chromium coverage reports](%s)\n' "$COVERAGE_URL"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sonarqube:
+    name: SonarQube Cloud analysis
+    needs: test
+    if: >-
+      vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
+      (github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: application-coverage
+      - name: Verify coverage reports
+        run: |
+          for report in coverage.xml web-lcov.info web/browser-coverage/lcov.info; do
+            if [[ ! -s "$report" ]]; then
+              printf 'Missing or empty coverage report: %s\n' "$report" >&2
+              exit 1
+            fi
+          done
       - name: Analyze with SonarQube Cloud
-        if: >-
-          vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
-          (github.ref == 'refs/heads/main' ||
-          (github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.actor != 'dependabot[bot]'))
+        id: sonar_scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -116,8 +184,24 @@ jobs:
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
 
+      - name: Summarize SonarQube analysis
+        if: always()
+        env:
+          SCAN_RESULT: ${{ steps.sonar_scan.outcome }}
+        run: |
+          {
+            printf '### SonarQube Cloud\n\n'
+            printf 'Coverage analysis upload: **%s**.\n' "${SCAN_RESULT:-skipped}"
+            if [[ "$SCAN_RESULT" == success && -f .scannerwork/report-task.txt ]]; then
+              dashboard_url=$(sed -n 's/^dashboardUrl=//p' .scannerwork/report-task.txt)
+              if [[ -n "$dashboard_url" ]]; then
+                printf '\n[View the analysis and quality gate](%s)\n' "$dashboard_url"
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   trivy:
-    name: Trivy (${{ matrix.target }})
+    name: Trivy image scan (${{ matrix.target }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -135,6 +219,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: docker build --target "$TARGET" --tag "day-planner:$TARGET" .
       - name: Scan image for vulnerabilities
+        id: image_scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.76.2
@@ -144,8 +229,20 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: '0'
+      - name: Summarize image scan
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+          SCAN_RESULT: ${{ steps.image_scan.outcome }}
+        run: |
+          {
+            printf '### Trivy image scan (%s)\n\n' "$TARGET"
+            printf 'Scan execution: **%s**. High and critical findings are listed in the scan log.\n\n' "${SCAN_RESULT:-skipped}"
+            printf 'This scan is report-only. Vulnerability findings do not fail the job.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   manifests:
+    name: Validate k3s manifests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -162,6 +259,7 @@ jobs:
             tar -xz -C "$RUNNER_TEMP/bin" kubeconform
           printf '%s\n' "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Validate HTTP and TLS overlays
+        id: overlays
         run: |
           cp -R deploy "$RUNNER_TEMP/deploy"
           overlay="$RUNNER_TEMP/deploy/k3s-overlays/example"
@@ -185,3 +283,12 @@ jobs:
           kubectl kustomize "$overlay" > "$manifest"
           bash deploy/k3s/check-rendered.sh "$manifest"
           kubeconform -strict -summary -kubernetes-version 1.34.0 "$manifest"
+      - name: Summarize manifest validation
+        if: always()
+        env:
+          VALIDATION_RESULT: ${{ steps.overlays.outcome }}
+        run: |
+          {
+            printf '### k3s manifest validation\n\n'
+            printf 'HTTP and TLS overlay validation: **%s**.\n' "${VALIDATION_RESULT:-skipped}"
+          } >> "$GITHUB_STEP_SUMMARY"
