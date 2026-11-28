@@ -50,4 +50,4 @@ relative_files = true
 source = ["."]
 
 [tool.coverage.report]
-include = ["app_*/*"]
+include = ["app_*/*", "deploy/k3s/backup-status.py"]
