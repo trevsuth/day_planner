@@ -77,7 +77,7 @@ jobs:
 
       - name: Check Python formatting
         id: python_format
-        run: uv run --locked ruff format --check app_planner app_projmgmt app_graph app_viewer app_validation deploy/k3s tests
+        run: uv run --locked --no-build ruff format --check app_planner app_projmgmt app_graph app_viewer app_validation deploy/k3s tests
 
       - name: Run Python tests
         id: python_tests
