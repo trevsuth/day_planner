@@ -20,7 +20,6 @@ from app_projmgmt.models import CardStatus, CardType, ProjectCardCreate, Project
 
 
 def test_backup_round_trip_restores_planner_and_project_data(temp_db, tmp_path):
-
     project = create_project(ProjectCreate(name="Portable project"))
     card = create_card(
         ProjectCardCreate(
