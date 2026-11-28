@@ -75,6 +75,10 @@ jobs:
         id: python_lint
         run: uv run --locked ruff check app_planner app_projmgmt app_graph app_viewer app_validation deploy/k3s tests
 
+      - name: Check Python formatting
+        id: python_format
+        run: uv run --locked ruff format --check app_planner app_projmgmt app_graph app_viewer app_validation deploy/k3s tests
+
       - name: Run Python tests
         id: python_tests
         run: |
@@ -88,6 +92,10 @@ jobs:
       - name: Typecheck frontend
         id: frontend_types
         run: npm --prefix web run typecheck
+
+      - name: Lint frontend
+        id: frontend_lint
+        run: npm --prefix web run lint
 
       - name: Run frontend and Graph unit tests
         id: frontend_tests
@@ -120,8 +128,10 @@ jobs:
         if: always()
         env:
           PYTHON_LINT: ${{ steps.python_lint.outcome }}
+          PYTHON_FORMAT: ${{ steps.python_format.outcome }}
           PYTHON_TESTS: ${{ steps.python_tests.outcome }}
           FRONTEND_TYPES: ${{ steps.frontend_types.outcome }}
+          FRONTEND_LINT: ${{ steps.frontend_lint.outcome }}
           FRONTEND_TESTS: ${{ steps.frontend_tests.outcome }}
           BROWSER_TESTS: ${{ steps.browser_tests.outcome }}
           COVERAGE_UPLOAD: ${{ steps.coverage.outcome }}
@@ -132,8 +142,10 @@ jobs:
             printf '| Check | Result |\n| --- | --- |\n'
             printf '| %s | %s |\n' \
               'Python lint' "${PYTHON_LINT:-skipped}" \
+              'Python formatting' "${PYTHON_FORMAT:-skipped}" \
               'PostgreSQL-backed Python tests' "${PYTHON_TESTS:-skipped}" \
               'Frontend type check' "${FRONTEND_TYPES:-skipped}" \
+              'Frontend lint' "${FRONTEND_LINT:-skipped}" \
               'Frontend and Graph unit tests' "${FRONTEND_TESTS:-skipped}" \
               'Chromium smoke tests' "${BROWSER_TESTS:-skipped}" \
               'Coverage reports uploaded' "${COVERAGE_UPLOAD:-skipped}"
