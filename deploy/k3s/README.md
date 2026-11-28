@@ -19,6 +19,11 @@ supports `docker buildx build --target web` and `--target api`. Use your
 registry and the node's platform, then configure the published digest or a
 `vMAJOR.MINOR.PATCH` tag in the overlay.
 
+Open the Actions run summary to see application tests, HTTP and TLS
+manifest validation, and the report-only Trivy image scans. Tagged release
+runs skip SonarQube analysis. Its results are available on eligible pull
+request and main CI runs.
+
 From that checkout, copy the [example overlay](../k3s-overlays/example) once
 to `deploy/k3s-overlays/local`. The local overlay is ignored by Git. For each
 release, update both image entries with the release image names and digests.

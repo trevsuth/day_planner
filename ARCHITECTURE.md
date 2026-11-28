@@ -81,8 +81,10 @@ settings. The PostgreSQL StatefulSet owns the data PVC. Resources, probes,
 and deliberate rollout checks fit a single node. Keep access on a trusted
 network or behind an authenticated HTTPS boundary.
 
-CI runs Python lint and PostgreSQL tests, frontend builds, type checking,
-unit tests, browser smoke tests, and Kustomize validation. Tagged releases
+The CI workflow groups application tests, SonarQube Cloud analysis, image
+scans, and Kustomize validation into named jobs with run summaries. The
+application job produces three coverage reports that the SonarQube job
+downloads for eligible pull requests and pushes to main. Tagged releases
 publish versioned images to GHCR. The operator deploys a matching tagged
 Kustomize overlay pinned to the published digests. The cluster is updated
 through an explicit context with preflight, migration, and rollout checks.
