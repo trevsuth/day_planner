@@ -51,9 +51,7 @@ def entry_from_row(row) -> PlannerEntry:
 
 def list_entries() -> list[PlannerEntry]:
     with get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM planner ORDER BY entry_date ASC"
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM planner ORDER BY entry_date ASC").fetchall()
     return [entry_from_row(row) for row in rows]
 
 

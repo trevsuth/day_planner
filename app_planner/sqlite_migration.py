@@ -33,7 +33,9 @@ def load_planner_entries(path: Path) -> list[PlannerEntry]:
 
 def load_projects(path: Path) -> list[Project]:
     with connect_sqlite(path) as conn:
-        rows = conn.execute("SELECT * FROM projects ORDER BY updated_at DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM projects ORDER BY updated_at DESC"
+        ).fetchall()
     return [Project(**dict(row)) for row in rows]
 
 

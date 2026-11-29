@@ -25,7 +25,6 @@ from app_projmgmt.services import (
 )
 
 
-
 CARD_TYPE_LABELS = {
     CardType.EPIC: "Epic",
     CardType.FEATURE: "Feature",

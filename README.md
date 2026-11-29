@@ -1,5 +1,9 @@
 # Day Planner
 
+[![CI on main](https://github.com/trevsuth/day_planner/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/trevsuth/day_planner/actions/workflows/ci.yml?query=branch%3Amain)
+[![SonarQube quality gate](https://sonarcloud.io/api/project_badges/measure?project=trevsuth_day_planner&metric=alert_status)](https://sonarcloud.io/dashboard?id=trevsuth_day_planner)
+[![SonarQube coverage](https://sonarcloud.io/api/project_badges/measure?project=trevsuth_day_planner&metric=coverage)](https://sonarcloud.io/component_measures?id=trevsuth_day_planner&metric=coverage)
+
 Day Planner is a personal productivity suite for daily planning, project
 management, graph notes, document previews, text validation, and calculators. The browser
 app brings these tools together in one navigation bar. Planner and Projects
